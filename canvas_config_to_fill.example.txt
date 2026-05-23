@@ -1,0 +1,19 @@
+Canvas Assignment Assistant config
+
+Fill in the values after the equals sign. Keep any file containing a real token private.
+
+Required:
+
+CANVAS_BASE_URL=https://canvas.example.edu
+CANVAS_TOKEN=
+
+Optional:
+
+CANVAS_API_TIMEOUT=30
+
+Notes:
+
+- CANVAS_BASE_URL should be the Canvas root URL, not a course or assignment URL.
+- CANVAS_TOKEN should be your Canvas API access token.
+- For local use, copy this file to canvas_config_to_fill.txt or .env, then fill in your own token.
+- Do not commit canvas_config_to_fill.txt or .env.

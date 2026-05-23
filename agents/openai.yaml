@@ -1,0 +1,4 @@
+interface:
+  display_name: "Canvas Assignment Assistant"
+  short_description: "Manage Canvas assignments safely."
+  default_prompt: "Use $canvas-assignment-assistant to check Canvas assignments, summarize requirements, prepare drafts, and submit only after explicit user confirmation."

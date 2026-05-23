@@ -1,0 +1,9 @@
+.env
+canvas_config_to_fill.txt
+canvas_config_to_fill.local.txt
+assignment_work*/
+assignment_work_plan.json
+assignment_work_plan.md
+*.log
+__pycache__/
+*.pyc
