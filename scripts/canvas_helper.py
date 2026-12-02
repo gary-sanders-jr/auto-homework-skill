@@ -167,13 +167,17 @@ class CanvasClient:
     def paged_get(self, path: str, params: dict[str, Any] | None = None) -> list[Any]:
         url: str | None = self.api_url(path, params)
         items: list[Any] = []
+        visited: set[str] = set()
         while url:
+            if url in visited:
+                raise SystemExit("Canvas pagination returned a repeated page URL.")
+            visited.add(url)
             payload, headers = self.request("GET", url)
             if isinstance(payload, list):
                 items.extend(payload)
             else:
                 items.append(payload)
-            url = next_link(headers.get("Link", ""))
+            url = next_link(next((value for key, value in headers.items() if key.lower() == "link"), ""))
         return items
 
     def download(self, url: str) -> tuple[bytes, dict[str, str], str]:
@@ -211,9 +215,9 @@ def next_link(link_header: str) -> str | None:
 def strip_html(value: str | None) -> str:
     if not value:
         return ""
-    text = re.sub(r"(?is)<(script|style).*?>.*?</\\1>", "", value)
-    text = re.sub(r"(?i)<br\\s*/?>", "\n", text)
-    text = re.sub(r"(?i)</p\\s*>", "\n\n", text)
+    text = re.sub(r"(?is)<(script|style)\b.*?>.*?</\1\s*>", "", value)
+    text = re.sub(r"(?i)<br\s*/?>", "\n", text)
+    text = re.sub(r"(?i)</p\s*>", "\n\n", text)
     text = re.sub(r"<[^>]+>", "", text)
     text = html.unescape(text)
     return re.sub(r"\n{3,}", "\n\n", text).strip()
