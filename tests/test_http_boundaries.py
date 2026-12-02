@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from scripts import canvas_helper as helper
-from scripts.http_policy import SafeRedirectHandler
+from scripts.http_policy import SafeRedirectHandler, same_origin
 
 
 class Response(io.BytesIO):
@@ -32,8 +32,19 @@ class HttpBoundaryTests(unittest.TestCase):
 
     def test_external_api_url_is_rejected_before_network(self):
         with patch.object(helper, "open_http") as network:
-            with self.assertRaisesRegex(SystemExit, "origin"):
-                self.client.request("GET", "https://other.example/api/v1/courses")
+            for url in ["https://other.example/api/v1/courses", "https://canvas.example.edu.evil.invalid/",
+                        "https://canvas.example.edu:8443/api/v1/courses"]:
+                with self.subTest(url=url), self.assertRaisesRegex(SystemExit, "origin"):
+                    self.client.request("GET", url)
+            network.assert_not_called()
+
+    def test_explicit_default_port_is_same_origin(self):
+        self.assertTrue(same_origin("https://canvas.example.edu", "https://canvas.example.edu:443/files/1"))
+
+    def test_non_http_download_is_rejected_before_network(self):
+        with patch.object(helper, "open_http") as network:
+            with self.assertRaisesRegex(SystemExit, "HTTP"):
+                self.client.download("file:///etc/passwd")
             network.assert_not_called()
 
     def test_external_download_has_no_canvas_token(self):
@@ -98,6 +109,12 @@ class HttpBoundaryTests(unittest.TestCase):
             with self.assertRaisesRegex(SystemExit, "Could not reach Canvas"):
                 self.client.request("GET", "/courses")
             self.assertEqual(network.call_count, 1)
+
+    def test_failed_attachment_download_is_not_reported_as_success(self):
+        error = urllib.error.HTTPError("https://files.example/sample.csv", 404, "Not found", {}, io.BytesIO())
+        with patch.object(helper, "open_http", side_effect=error):
+            with self.assertRaisesRegex(SystemExit, "Download error 404"):
+                self.client.download("https://files.example/sample.csv")
 
     def test_invalid_json_does_not_look_like_an_empty_success(self):
         response = Response()
