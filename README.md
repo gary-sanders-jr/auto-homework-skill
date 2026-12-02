@@ -1,12 +1,16 @@
 # Canvas Assignment Assistant
 
-**面向 Agent 的 Canvas 作业管理工具：发现任务、整理上下文、生成工作包，并在人工审核后执行提交。**
+**自用的 Canvas 作业助手：集中查看待办、整理课程资料、准备草稿，并在自己审核后提交。**
 
-A Python standard-library tool layer and Codex Skill for Canvas LMS, with a reproducible offline demo and regression tests.
+A personal Canvas LMS workflow built with Python and a Codex Skill.
+
+课程作业分散在不同页面里，逐个查看截止时间、核对提交状态和下载附件比较繁琐。这个工具把这些步骤串起来：先看近期任务，选择需要处理的作业，再把说明和附件整理到本地，方便自己阅读、起草和复查。
 
 本项目把需要精确执行的 API、分页、状态判断与文件操作交给 Python；任务理解、解释和草稿生成由使用 Skill 的宿主 Agent 完成。学生审核最终内容并确认提交。仓库没有内置模型服务或独立 Agent 循环。
 
-## 60 秒体验：无需账号、Token 或模型 API
+## 先在本地试跑
+
+离线演示用于熟悉流程，也方便修改代码后检查生成的工作包。无需账号、Token 或模型 API。
 
 从仓库根目录运行，使用 Python 3.10+：
 
@@ -40,7 +44,7 @@ Inspect: scan.json, plan.md, work/, summary.json, trace.json in demo-output
 | `demo-output/trace.json` | 模拟工具请求路径，全部为读取 |
 | `demo-output/summary.json` | 收集数量与提交拒绝原因 |
 
-这里的草稿是占位模板，演示中的选择由脚本固定；没有伪装成模型生成或真人审核。详见 [演示与测试证据](docs/verification.md)。
+演示中的选择由脚本固定，生成的草稿是占位模板。实际使用时，由自己选择任务，并结合宿主 Agent 起草和修改内容。详见 [演示与测试记录](docs/verification.md)。
 
 ## 工作流程与职责
 
@@ -61,9 +65,9 @@ flowchart TD
 
 `--confirm-submit` 是程序侧的显式开关；它不能验证模型是否真的得到了人的许可。对话中的确认依赖宿主 Agent 遵守 [SKILL.md](SKILL.md)，两者的边界见 [设计说明](docs/design.md)。
 
-## 展示的工程能力
+## 使用中的处理规则
 
-| 设计点 | 实现与证据 |
+| 事项 | 处理方式 |
 | --- | --- |
 | 工具调用与模型职责分离 | Python 输出 JSON，Skill 规定何时读取、起草与请求确认 |
 | 状态保留证据 | 结合当前提交、提交历史和附件；403 等失败保留为未知 |
@@ -107,4 +111,8 @@ python3 scripts/canvas_helper.py collect-selected --plan assignment_work_plan.js
 - CLI 没有服务端审批系统、持久化幂等机制或沙箱；附件作为资料读取，不自动执行。
 - 页面文本提取用于准备上下文，不是 HTML 安全渲染器，也不能消除提示注入。
 
-本次演示、测试与文档整理使用了 AI 辅助开发。提交历史记录改动范围；面试讲解应以本人能解释、复现和维护的部分为准。
+## 维护
+
+修改扫描、收集或提交逻辑后，运行回归测试和离线演示，检查状态判断、工作包内容与请求记录。接入真实环境后的问题和兼容性结果记录在 [验证文档](docs/verification.md) 中。
+
+开发过程中使用 AI 辅助编写代码和文档；实现与验证范围记录在提交历史中。
