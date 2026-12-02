@@ -17,6 +17,10 @@ import urllib.parse
 import urllib.request
 from typing import Any
 
+if __package__:
+    from .http_policy import open_http, same_origin
+else:
+    from http_policy import open_http, same_origin
 
 try:
     sys.stdout.reconfigure(encoding="utf-8")
@@ -91,6 +95,8 @@ class CanvasClient:
             url = path_or_url
         else:
             url = self.api_url(path_or_url, params)
+        if not same_origin(self.base_url, url):
+            raise SystemExit("Refusing authenticated API request outside the Canvas origin.")
         encoded = None
         headers = {
             "Authorization": f"Bearer {self.token}",
@@ -101,7 +107,7 @@ class CanvasClient:
             headers["Content-Type"] = "application/x-www-form-urlencoded"
         req = urllib.request.Request(url, data=encoded, headers=headers, method=method)
         try:
-            with urllib.request.urlopen(req, timeout=self.timeout) as response:
+            with open_http(req, timeout=self.timeout) as response:
                 body = response.read().decode("utf-8")
                 payload = json.loads(body) if body else None
                 return payload, dict(response.headers.items())
@@ -110,10 +116,12 @@ class CanvasClient:
             if not raise_errors:
                 return {"error": exc.code, "detail": detail}, {}
             raise SystemExit(f"Canvas API error {exc.code} for {url}\n{detail}") from exc
-        except urllib.error.URLError as exc:
+        except (urllib.error.URLError, TimeoutError) as exc:
             if not raise_errors:
                 return {"error": "urlerror", "detail": str(exc)}, {}
             raise SystemExit(f"Could not reach Canvas: {exc}") from exc
+        except (ValueError, UnicodeError) as exc:
+            raise SystemExit("Canvas API returned an invalid JSON response.") from exc
 
     def multipart_post(
         self,
@@ -146,23 +154,28 @@ class CanvasClient:
             url,
             data=bytes(body),
             headers={
-                "Authorization": f"Bearer {self.token}",
                 "Accept": "application/json",
                 "Content-Type": f"multipart/form-data; boundary={boundary}",
             },
             method="POST",
         )
         try:
-            with urllib.request.urlopen(req, timeout=self.timeout) as response:
+            with open_http(req, timeout=self.timeout, follow_redirects=False) as response:
                 payload_bytes = response.read()
                 text = payload_bytes.decode("utf-8", errors="replace")
                 payload = json.loads(text) if text else None
                 return payload, dict(response.headers.items())
         except urllib.error.HTTPError as exc:
+            location = exc.headers.get("Location")
+            if exc.code in {301, 302, 303, 307, 308} and location:
+                exc.close()
+                return None, {"Location": urllib.parse.urljoin(url, location)}
             detail = exc.read().decode("utf-8", errors="replace")
             raise SystemExit(f"Canvas file upload error {exc.code} for {url}\n{detail}") from exc
-        except urllib.error.URLError as exc:
+        except (urllib.error.URLError, TimeoutError) as exc:
             raise SystemExit(f"Could not upload file to Canvas: {exc}") from exc
+        except (ValueError, UnicodeError) as exc:
+            raise SystemExit("Canvas upload returned an invalid JSON response.") from exc
 
     def paged_get(self, path: str, params: dict[str, Any] | None = None) -> list[Any]:
         url: str | None = self.api_url(path, params)
@@ -182,21 +195,21 @@ class CanvasClient:
 
     def download(self, url: str) -> tuple[bytes, dict[str, str], str]:
         absolute_url = urllib.parse.urljoin(f"{self.base_url}/", url)
+        headers = {"Accept": "*/*"}
+        if same_origin(self.base_url, absolute_url):
+            headers["Authorization"] = f"Bearer {self.token}"
         req = urllib.request.Request(
             absolute_url,
-            headers={
-                "Authorization": f"Bearer {self.token}",
-                "Accept": "*/*",
-            },
+            headers=headers,
             method="GET",
         )
         try:
-            with urllib.request.urlopen(req, timeout=self.timeout) as response:
+            with open_http(req, timeout=self.timeout) as response:
                 return response.read(), dict(response.headers.items()), response.geturl()
         except urllib.error.HTTPError as exc:
             detail = exc.read().decode("utf-8", errors="replace")
             raise SystemExit(f"Download error {exc.code} for {absolute_url}\n{detail}") from exc
-        except urllib.error.URLError as exc:
+        except (urllib.error.URLError, TimeoutError) as exc:
             raise SystemExit(f"Could not download {absolute_url}: {exc}") from exc
 
 
