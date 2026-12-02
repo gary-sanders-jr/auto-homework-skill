@@ -1,277 +1,110 @@
-# Canvas 作业助手 Skill
+# Canvas Assignment Assistant
 
-Canvas 作业助手是一个用于 Codex 的本地 skill，帮助你安全地管理 Canvas 教学网作业。它可以扫描课程作业、判断是否提交、下载作业附件、生成本地作业工作包、辅助生成答案草稿，并在人工检查确认后提交文本、链接或文件。
+**面向 Agent 的 Canvas 作业管理工具：发现任务、整理上下文、生成工作包，并在人工审核后执行提交。**
 
-这个 skill 的设计原则是：**AI 辅助完成，学生人工审核，确认后再提交**。
+A Python standard-library tool layer and Codex Skill for Canvas LMS, with a reproducible offline demo and regression tests.
 
-## 功能
+本项目把需要精确执行的 API、分页、状态判断与文件操作交给 Python；任务理解、解释和草稿生成由使用 Skill 的宿主 Agent 完成。学生审核最终内容并确认提交。仓库没有内置模型服务或独立 Agent 循环。
 
-- 扫描所有 active 课程。
-- 查看未来 N 天内需要提交的作业。
-- 判断作业是否已经提交。
-- 生成可编辑的作业选择计划，让用户决定哪些作业交给 skill 处理，哪些自己完成。
-- 自动收集选中的作业。
-- 自动下载 Canvas 作业说明中的附件。
-- 为每个作业生成本地工作目录。
-- 保存作业说明、链接、元数据和下载文件。
-- 生成 `draft_prompt.md` 和 `draft_answer.md`。
-- 支持 AI 解析作业文件、生成答案草稿、自检清单。
-- 支持人工确认后的文本提交、URL 提交和文件上传提交。
+## 60 秒体验：无需账号、Token 或模型 API
 
-## 安全设计
+从仓库根目录运行，使用 Python 3.10+：
 
-- 不保存账号密码。
-- 推荐使用 Canvas API token。
-- 不自动提交作业。
-- 所有提交命令都必须显式添加 `--confirm-submit`。
-- 上传或提交前，应由用户人工检查最终内容。
-- 不应提交 `.env`、真实 token、课程资料、作业下载文件或生成的答案文件到 GitHub。
+```bash
+git clone https://github.com/gary-sanders-jr/auto-homework-skill.git
+cd auto-homework-skill
+python3 -m demo.run
+python3 -m unittest discover -s tests -v
+```
 
-## 目录结构
+Windows 可将 `python3` 换为 `python`。运行库、演示和测试都只使用 Python 标准库，无需安装依赖。
+
+演示实际输出：
 
 ```text
-canvas-assignment-assistant/
-├─ SKILL.md
-├─ README.md
-├─ .gitignore
-├─ .env.example
-├─ canvas_config_to_fill.example.txt
-├─ agents/
-├─ references/
-└─ scripts/
-   └─ canvas_helper.py
+OFFLINE DEMO | synthetic Canvas data | fixed clock: 2030-01-01T12:00:00Z
+Scan: 3 assignments; 1 unsubmitted; 1 submitted; 1 unknown
+Collect: 1 selected work package with sample.csv and draft template
+Submission: BLOCKED without --confirm-submit
+Write requests: 0 | Model calls: 0 | Real Canvas requests: 0
+Inspect: scan.json, plan.md, work/, summary.json, trace.json in demo-output
 ```
 
-## 环境要求
+演示复用正式工具的扫描、分页、计划与收集逻辑，只替换传输层和时钟。数据来自 [固定样例](demo/fixtures.json)，网络连接被阻止；不会读取你的 `.env`。重复运行请用新目录，例如 `python3 -m demo.run --out demo-output-2`。
 
-基础功能只依赖 Python 标准库。
+| 打开这个产物 | 可以验证什么 |
+| --- | --- |
+| `demo-output/scan.json` | 已提交、未提交、未知分别统计；截止日期的来源有标记 |
+| `demo-output/plan.md` | 哪个任务被选择、哪个已完成、哪个待人工判断 |
+| `demo-output/work/` | 作业描述、附件、元数据、提示上下文和草稿模板 |
+| `demo-output/trace.json` | 模拟工具请求路径，全部为读取 |
+| `demo-output/summary.json` | 收集数量与提交拒绝原因 |
 
-推荐：
+这里的草稿是占位模板，演示中的选择由脚本固定；没有伪装成模型生成或真人审核。详见 [演示与测试证据](docs/verification.md)。
 
-- Python 3.9 或更高版本
-- Canvas API token
-- Codex 本地 skill 目录
+## 工作流程与职责
 
-可选依赖：
-
-- `pypdf`：用于解析 PDF 作业文件
-- `numpy`、`scipy`：用于统计、机器学习、数值计算类作业
-
-## 配置
-
-复制示例配置：
-
-```powershell
-Copy-Item canvas_config_to_fill.example.txt canvas_config_to_fill.txt
+```mermaid
+flowchart TD
+  U[用户：查看近期任务] --> A[宿主 Agent + Skill]
+  A --> R[Python 工具：读取课程、作业和提交状态]
+  R --> C[Canvas API]
+  C --> S[结构化结果：已提交 / 未提交 / 未知]
+  S --> P[用户选择工作计划]
+  P --> W[工具生成工作包与下载附件]
+  W --> D[Agent 辅助解释与起草]
+  D --> H[用户审核最终内容]
+  H -->|明确确认| G[提交命令 + confirm-submit]
+  G --> C
+  S -->|状态未知| M[人工核实]
 ```
 
-编辑 `canvas_config_to_fill.txt`：
+`--confirm-submit` 是程序侧的显式开关；它不能验证模型是否真的得到了人的许可。对话中的确认依赖宿主 Agent 遵守 [SKILL.md](SKILL.md)，两者的边界见 [设计说明](docs/design.md)。
 
-```env
-CANVAS_BASE_URL=https://canvas.example.edu
-CANVAS_TOKEN=your-canvas-api-token
-CANVAS_API_TIMEOUT=30
+## 展示的工程能力
+
+| 设计点 | 实现与证据 |
+| --- | --- |
+| 工具调用与模型职责分离 | Python 输出 JSON，Skill 规定何时读取、起草与请求确认 |
+| 状态保留证据 | 结合当前提交、提交历史和附件；403 等失败保留为未知 |
+| 可控副作用 | 三种提交命令在创建客户端、读取文件或上传之前检查确认参数 |
+| API 集成 | 处理分页、重复分页、截止日期 fallback，以及文件上传完成确认 |
+| 凭据边界 | API 限定同源；外部下载不带 Token；上传使用返回的表单参数；跨源重定向移除 Token |
+| 可复现验证 | 固定时钟与合成数据，检查产物、失败场景和传输边界 |
+
+## 实际连接 Canvas
+
+1. 将 `.env.example` 复制为 `.env`，配置学校正式 HTTPS 地址和个人 API Token。
+2. 先运行 `python3 scripts/canvas_helper.py due-soon --days 30`，核对结果。
+3. 生成工作计划，编辑 `owner`，再收集选中的任务。
+4. 按学校规则使用辅助功能，审核最终内容后再提交。
+
+```bash
+python3 scripts/canvas_helper.py make-work-plan --days 30
+# 编辑 assignment_work_plan.json，选择 owner=skill 的任务
+python3 scripts/canvas_helper.py collect-selected --plan assignment_work_plan.json
 ```
 
-也可以使用 `.env`：
+完整命令、Skill 安装和提交方式见 [使用手册](docs/usage.md)。配置、课程资料和演示输出均默认排除在版本控制之外。
 
-```env
-CANVAS_BASE_URL=https://canvas.example.edu
-CANVAS_TOKEN=your-canvas-api-token
-CANVAS_API_TIMEOUT=30
-```
+## 阅读代码
 
-注意：
+| 入口 | 职责 |
+| --- | --- |
+| [SKILL.md](SKILL.md) | 宿主 Agent 的操作顺序与人工确认规则 |
+| [canvas_helper.py](scripts/canvas_helper.py) | CLI、业务规则、工作包与 Canvas API 操作 |
+| [http_policy.py](scripts/http_policy.py) | 请求来源与重定向策略 |
+| [demo/](demo/) | 离线样例、模拟传输层和可运行演示 |
+| [tests/](tests/) | 状态、分页、提交门控、网络边界与演示回归测试 |
+| [设计说明](docs/design.md) | 取舍、信任边界、失败处理与后续改进 |
+| [验证记录](docs/verification.md) | 验证方法、覆盖范围与未验证内容 |
 
-- `CANVAS_BASE_URL` 是 Canvas 根地址，不是某个课程页面。
-- `CANVAS_TOKEN` 是 Canvas API token。
-- 不要把真实 token 提交到 GitHub。
+## 当前边界
 
-## 安装到 Codex
+- 测试验证确定性工具行为，没有测量模型任务完成率、答案质量、Token 成本或延迟。
+- 本次整理未连接真实学校 Canvas、执行真实提交、验证 SSO/MFA 或 LTI 外部工具。
+- HTTP 失败显式返回或终止，没有自动重试。提交超时后应先查询状态，避免盲目重试造成重复提交。
+- CLI 没有服务端审批系统、持久化幂等机制或沙箱；附件作为资料读取，不自动执行。
+- 页面文本提取用于准备上下文，不是 HTML 安全渲染器，也不能消除提示注入。
 
-把本目录复制到 Codex skills 目录：
-
-```powershell
-New-Item -ItemType Directory -Force C:\Users\你的用户名\.codex\skills
-Copy-Item -Recurse -Force .\canvas-assignment-assistant C:\Users\你的用户名\.codex\skills\
-```
-
-新开 Codex 会话后，可以这样调用：
-
-```text
-使用 $canvas-assignment-assistant 检查未来30天需要提交的作业
-```
-
-## 常用命令
-
-以下命令可以在 skill 目录下运行。
-
-查看课程列表：
-
-```powershell
-python scripts\canvas_helper.py --env-file canvas_config_to_fill.txt list-courses
-```
-
-查看未来 30 天作业：
-
-```powershell
-python scripts\canvas_helper.py --env-file canvas_config_to_fill.txt due-soon --days 30
-```
-
-生成作业选择计划：
-
-```powershell
-python scripts\canvas_helper.py --env-file canvas_config_to_fill.txt make-work-plan --days 30
-```
-
-会生成：
-
-```text
-assignment_work_plan.json
-assignment_work_plan.md
-```
-
-编辑 `assignment_work_plan.json` 中每个作业的 `owner`：
-
-```text
-skill      交给 skill 自动收集、解析、生成草稿
-self       用户自己完成
-skip       暂时跳过
-done       已提交
-undecided  尚未决定
-```
-
-只收集 `owner=skill` 的作业：
-
-```powershell
-python scripts\canvas_helper.py --env-file canvas_config_to_fill.txt collect-selected --plan assignment_work_plan.json --out-dir assignment_work
-```
-
-收集单个作业：
-
-```powershell
-python scripts\canvas_helper.py --env-file canvas_config_to_fill.txt collect-assignment --course-id 123 --assignment-id 456 --out-dir assignment_work
-```
-
-查看单个作业详情：
-
-```powershell
-python scripts\canvas_helper.py --env-file canvas_config_to_fill.txt show-assignment --course-id 123 --assignment-id 456
-```
-
-查看提交状态：
-
-```powershell
-python scripts\canvas_helper.py --env-file canvas_config_to_fill.txt show-submission --course-id 123 --assignment-id 456
-```
-
-## 本地作业工作包
-
-收集作业后，会在 `assignment_work/` 下生成每个作业的文件夹。通常包含：
-
-```text
-assignment.json
-description.html
-description.txt
-links.json
-downloads/
-draft_prompt.md
-draft_answer.md
-self_check.md
-```
-
-其中：
-
-- `description.txt` 是作业说明文本。
-- `downloads/` 保存从 Canvas 下载的附件。
-- `draft_prompt.md` 给 AI 生成草稿时使用。
-- `draft_answer.md` 是答案草稿。
-- `self_check.md` 是自检清单。
-
-这些文件可能包含课程资料和个人作业内容，不应上传到公开仓库。
-
-## 解析作业并生成草稿
-
-推荐流程：
-
-```text
-检查未来30天作业
-生成作业选择计划
-选择 owner=skill 的作业
-收集选中作业
-解析附件和说明
-生成 draft_answer.md
-生成 self_check.md
-人工检查和修改
-确认后提交
-```
-
-如果作业文件中缺少外部数据、教材数据或老师另发的数据，skill 不应编造数据，而应在 `self_check.md` 中标记为待补充。
-
-## 提交作业
-
-提交前必须人工确认。
-
-提交文本：
-
-```powershell
-python scripts\canvas_helper.py --env-file canvas_config_to_fill.txt submit-text --course-id 123 --assignment-id 456 --body final_answer.md --confirm-submit
-```
-
-提交 URL：
-
-```powershell
-python scripts\canvas_helper.py --env-file canvas_config_to_fill.txt submit-url --course-id 123 --assignment-id 456 --url https://example.com/final-work --confirm-submit
-```
-
-提交文件：
-
-```powershell
-python scripts\canvas_helper.py --env-file canvas_config_to_fill.txt submit-file --course-id 123 --assignment-id 456 --file final.pdf --confirm-submit
-```
-
-多个文件：
-
-```powershell
-python scripts\canvas_helper.py --env-file canvas_config_to_fill.txt submit-file --course-id 123 --assignment-id 456 --file report.pdf --file code.zip --confirm-submit
-```
-
-不加 `--confirm-submit` 时，脚本会拒绝提交。
-
-## 不要上传到 GitHub 的文件
-
-`.gitignore` 已经忽略这些内容：
-
-```text
-.env
-canvas_config_to_fill.txt
-assignment_work*/
-assignment_work_plan.json
-assignment_work_plan.md
-*.log
-__pycache__/
-*.pyc
-```
-
-上传前请确认 `git status` 中没有真实 token 或作业资料。
-
-## 上传到 GitHub
-
-示例：
-
-```powershell
-cd path\to\canvas-assignment-assistant
-git init
-git add SKILL.md README.md .gitignore .env.example canvas_config_to_fill.example.txt agents references scripts
-git status
-git commit -m "Add Canvas assignment assistant skill"
-git branch -M main
-git remote add origin https://github.com/gary-sanders-jr/auto-homework-skill.git
-git push -u origin main
-```
-
-如果 `git status` 中出现 `.env`、`canvas_config_to_fill.txt` 或 `assignment_work/`，不要提交它们。
-
-## 说明
-
-不同学校可能对 Canvas 页面、SSO、外部工具、测验、文件下载和提交方式做了定制。如果某个作业不在标准 Canvas API 中，应使用浏览器 fallback，并保持人工确认。
+本次演示、测试与文档整理使用了 AI 辅助开发。提交历史记录改动范围；面试讲解应以本人能解释、复现和维护的部分为准。

@@ -7,3 +7,5 @@ assignment_work_plan.md
 *.log
 __pycache__/
 *.pyc
+demo-output*/
+.DS_Store

@@ -1,0 +1,30 @@
+{
+  "description": "Synthetic Canvas-shaped data. No real students, courses or credentials.",
+  "courses": [{"id": 101, "name": "Agent Engineering Lab"}, {"id": 102, "name": "Systems Lab"}],
+  "assignments": [
+    {
+      "course_id": 101, "id": 201, "name": "Tool contract exercise",
+      "due_at": "2030-01-03T10:00:00Z", "lock_at": "2030-01-06T10:00:00Z",
+      "submission_types": ["online_text_entry"], "points_possible": 10,
+      "html_url": "https://canvas.example.invalid/courses/101/assignments/201",
+      "description": "<p>Explain the tool input and output contract.</p><p>Use the <a href='/files/301/download'>sample.csv</a> fixture.<br>List one failure case.</p>",
+      "submission": {"workflow_state": "unsubmitted", "submitted_at": null}
+    },
+    {
+      "course_id": 101, "id": 202, "name": "Reviewed reflection",
+      "due_at": "2030-01-04T10:00:00Z", "submission_types": ["online_text_entry"],
+      "submission": {"workflow_state": "submitted", "submitted_at": "2029-12-31T10:00:00Z"}
+    },
+    {
+      "course_id": 102, "id": 203, "name": "Restricted submission status",
+      "due_at": null, "lock_at": "2030-01-05T10:00:00Z", "submission_types": ["online_upload"],
+      "submission": {"error": 403, "detail": "Synthetic permission failure"}
+    },
+    {
+      "course_id": 102, "id": 204, "name": "Outside scan window",
+      "due_at": "2030-03-01T10:00:00Z", "submission_types": ["online_text_entry"],
+      "submission": {"workflow_state": "unsubmitted"}
+    }
+  ],
+  "attachment": "case,expected\nmissing_confirmation,refuse\nunknown_status,manual_review\n"
+}
