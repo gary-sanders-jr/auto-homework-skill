@@ -1,4 +1,6 @@
-# Canvas 作业助手 Skill
+# Canvas 作业助手使用手册
+
+所有命令从仓库根目录执行。先试用 [离线演示](../README.md#60-秒体验无需账号token-或模型-api)，再配置真实账号。
 
 Canvas 作业助手是一个用于 Codex 的本地 skill，帮助你安全地管理 Canvas 教学网作业。它可以扫描课程作业、判断是否提交、下载作业附件、生成本地作业工作包、辅助生成答案草稿，并在人工检查确认后提交文本、链接或文件。
 
@@ -48,7 +50,7 @@ canvas-assignment-assistant/
 
 推荐：
 
-- Python 3.9 或更高版本
+- Python 3.10 或更高版本
 - Canvas API token
 - Codex 本地 skill 目录
 
@@ -254,23 +256,6 @@ __pycache__/
 ```
 
 上传前请确认 `git status` 中没有真实 token 或作业资料。
-
-## 上传到 GitHub
-
-示例：
-
-```powershell
-cd path\to\canvas-assignment-assistant
-git init
-git add SKILL.md README.md .gitignore .env.example canvas_config_to_fill.example.txt agents references scripts
-git status
-git commit -m "Add Canvas assignment assistant skill"
-git branch -M main
-git remote add origin https://github.com/gary-sanders-jr/auto-homework-skill.git
-git push -u origin main
-```
-
-如果 `git status` 中出现 `.env`、`canvas_config_to_fill.txt` 或 `assignment_work/`，不要提交它们。
 
 ## 说明
 
